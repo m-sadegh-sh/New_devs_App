@@ -19,9 +19,22 @@ async def get_revenue_summary(property_id: str, tenant_id: str) -> Dict[str, Any
     
     # Revenue calculation is delegated to the reservation service.
     from app.services.reservations import calculate_total_revenue
-    
-    # Calculate revenue
-    result = await calculate_total_revenue(property_id, tenant_id)
+
+    from app.core.database_pool import DatabasePool
+
+    db_pool = DatabasePool()
+    try:
+        await db_pool.initialize()
+        if db_pool.session_factory is None:
+            raise RuntimeError("Database pool is not available.")
+        async with await db_pool.get_session() as db_session:
+            result = await calculate_total_revenue(
+                property_id,
+                tenant_id,
+                db_session,
+            )
+    finally:
+        await db_pool.close()
     
     # Cache the result for 5 minutes
     await redis_client.setex(cache_key, 300, json.dumps(result))

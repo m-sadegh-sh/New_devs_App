@@ -2,7 +2,13 @@ from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, Any, List
 
-async def calculate_monthly_revenue(property_id: str, tenant_id: str, month: int, year: int, db_session) -> Decimal:
+async def calculate_monthly_revenue(
+    property_id: str,
+    tenant_id: str,
+    month: int,
+    year: int,
+    db_session,
+) -> Dict[str, Any]:
     """
     Calculates revenue for a specific month.
     """
@@ -16,7 +22,8 @@ async def calculate_monthly_revenue(property_id: str, tenant_id: str, month: int
     from sqlalchemy import text
 
     query = text("""
-        SELECT COALESCE(SUM(total_amount), 0) as total
+        SELECT COALESCE(SUM(total_amount), 0) as total,
+               COUNT(*) as reservation_count
         FROM reservations
         WHERE property_id = :property_id
           AND tenant_id = :tenant_id
@@ -31,7 +38,11 @@ async def calculate_monthly_revenue(property_id: str, tenant_id: str, month: int
         "end_date": end_date,
     })
 
-    return Decimal(str(result.scalar_one()))
+    row = result.fetchone()
+    return {
+        "total": Decimal(str(row.total)),
+        "count": row.reservation_count,
+    }
 
 async def calculate_total_revenue(property_id: str, tenant_id: str) -> Dict[str, Any]:
     """

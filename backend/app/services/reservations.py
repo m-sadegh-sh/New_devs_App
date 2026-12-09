@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, Any, List
+from zoneinfo import ZoneInfo
 
 async def calculate_monthly_revenue(
     property_id: str,
@@ -20,6 +21,22 @@ async def calculate_monthly_revenue(
         end_date = datetime(year + 1, 1, 1)
 
     from sqlalchemy import text
+
+    timezone_result = await db_session.execute(
+        text("""
+            SELECT timezone
+            FROM properties
+            WHERE id = :property_id AND tenant_id = :tenant_id
+        """),
+        {"property_id": property_id, "tenant_id": tenant_id},
+    )
+    property_row = timezone_result.fetchone()
+    if property_row is None:
+        raise ValueError("Property timezone is unavailable for this tenant.")
+
+    property_timezone = ZoneInfo(property_row.timezone)
+    start_date = start_date.replace(tzinfo=property_timezone)
+    end_date = end_date.replace(tzinfo=property_timezone)
 
     query = text("""
         SELECT COALESCE(SUM(total_amount), 0) as total,

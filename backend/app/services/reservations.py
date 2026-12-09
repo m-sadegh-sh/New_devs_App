@@ -56,8 +56,9 @@ async def calculate_monthly_revenue(
     })
 
     row = result.fetchone()
+    total_revenue = Decimal(str(row.total)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     return {
-        "total": Decimal(str(row.total)),
+        "total": total_revenue,
         "count": row.reservation_count,
     }
 
